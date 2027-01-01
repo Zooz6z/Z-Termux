@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ztermux_btn_paste">لصق</string>
+    <string name="ztermux_btn_copy">نسخ</string>
+    <string name="ztermux_btn_copy_last">آخر ناتج</string>
+    <string name="ztermux_btn_snippets">أوامر</string>
+    <string name="ztermux_btn_themes">الألوان</string>
+    <string name="ztermux_btn_search">بحث</string>
+    <string name="ztermux_btn_export">حفظ سجل</string>
+</resources>

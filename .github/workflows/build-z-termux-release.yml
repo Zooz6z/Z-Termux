@@ -1,0 +1,76 @@
+name: Build Z-Termux Pro Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-z-termux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Z-Termux
+        uses: actions/checkout@v6
+
+      - name: Setup JDK 17 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Prepare Gradle & Log Directory
+        run: |
+          chmod +x ./gradlew
+          mkdir -p ci_logs
+
+      - name: Build Z-Termux APKs (apt-android-7)
+        id: build_apk
+        continue-on-error: true
+        env:
+          TERMUX_PACKAGE_VARIANT: apt-android-7
+          TERMUX_APP_VERSION_NAME: 1.0.0
+          TERMUX_APK_VERSION_TAG: v1.0.0-ztermux-titanium
+          TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS: "1"
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --continue --stacktrace --no-daemon 2>&1 | tee ci_logs/01-gradle-build.log
+
+      - name: Publish Z-Termux APKs to GitHub Releases
+        id: publish_release
+        if: steps.build_apk.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-ztermux
+          name: Z-Termux v1.0.0 — Titanium Liquid Glass Pro
+          body: |
+            ## Z-Termux v1.0.0 (Apple Pro Titanium Liquid Glass)
+            - macOS-style Titanium Liquid Glass header with live session tabs & Mini Resource HUD (RAM/Battery)
+            - Floating Quick Glass Action Bar: Paste, Copy, Smart **Copy Last Output**, Snippets, 6 Live Color Themes, Search, Export Log, `^C`, `CLR`
+            - One-tap Root (`SU`) toggle & status indicator
+            - Security Hardening: Biometric App Lock, `FLAG_SECURE` Privacy Screen, Danger Command Guard
+            - Full `com.termux` compatibility with official `pkg` repositories (`apt-android-7`, NDK r29 16KB page-size ready)
+          files: |
+            app/build/outputs/apk/debug/*arm64-v8a*.apk
+            app/build/outputs/apk/debug/*universal*.apk
+          make_latest: true
+
+      - name: Consolidated CI Build Summary
+        if: always()
+        run: |
+          echo "## Z-Termux CI Build Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Build APK: **${{ steps.build_apk.outcome }}**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Publish Release: **${{ steps.publish_release.outcome }}**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.build_apk.outcome }}" != "success" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Build Errors" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|FAILED|Exception|cannot find symbol" ci_logs/01-gradle-build.log | head -n 80 | tee -a "$GITHUB_STEP_SUMMARY" || tail -n 80 ci_logs/01-gradle-build.log | tee -a "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
